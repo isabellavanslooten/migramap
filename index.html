@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MigraMap — Map your headache before you see your doctor</title>
+<meta name="description" content="A free, source-linked question tree that helps you describe your headache symptoms clearly before a doctor visit. Not a diagnosis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Work+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper: #F3F5F5;
+    --paper-raised: #FFFFFF;
+    --ink: #1E2A32;
+    --ink-soft: #3C4A52;
+    --muted: #64777C;
+    --route: #2F7A76;
+    --route-dark: #235A57;
+    --route-light: #D9EEEC;
+    --waypoint: #C98A3E;
+    --waypoint-light: #F3E2C8;
+    --alert: #B23A32;
+    --alert-bg: #F7E7E5;
+    --alert-border: #E2B6B1;
+    --line: #DCE3E3;
+    --shadow: 0 8px 24px rgba(30,42,50,0.08);
+    --radius: 14px;
+    --display: "Fraunces", Georgia, serif;
+    --body: "Work Sans", -apple-system, sans-serif;
+    --mono: "IBM Plex Mono", monospace;
+  }
+
+  *{ box-sizing: border-box; }
+  html{ scroll-behavior: smooth; }
+  body{
+    margin:0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--body);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,h2,h3{ font-family: var(--display); font-weight: 600; margin: 0 0 .4em; letter-spacing: -0.01em; }
+  p{ margin: 0 0 1em; color: var(--ink-soft); }
+  a{ color: var(--route-dark); }
+  a:hover{ color: var(--route); }
+  button{ font-family: var(--body); }
+  .eyebrow{
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--route-dark);
+  }
+  :focus-visible{ outline: 2px solid var(--waypoint); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+
+  /* ---------- Shell ---------- */
+  #app{ min-height: 100vh; display:flex; flex-direction:column; }
+  .site-header{
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 18px clamp(20px,5vw,56px);
+    border-bottom: 1px solid var(--line);
+    position: sticky; top:0; background: rgba(243,245,245,0.92); backdrop-filter: blur(6px); z-index: 20;
+  }
+  .brand{ display:flex; align-items:center; gap:10px; font-family: var(--display); font-weight:700; font-size: 20px; color: var(--ink); text-decoration:none; }
+  .brand-mark{ width:22px; height:22px; flex-shrink:0; }
+  .site-nav{ display:flex; gap: 22px; font-size: 14px; }
+  .site-nav a{ color: var(--muted); text-decoration:none; font-weight:500; }
+  .site-nav a:hover{ color: var(--ink); }
+  main{ flex:1; }
+  .site-footer{
+    padding: 28px clamp(20px,5vw,56px); border-top:1px solid var(--line);
+    font-size: 13px; color: var(--muted); display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+
+  /* ---------- Buttons ---------- */
+  .btn{
+    display:inline-flex; align-items:center; gap:8px;
+    font-weight:600; font-size:15px; cursor:pointer; border:none; border-radius: 999px;
+    padding: 13px 26px; transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+  }
+  .btn-primary{ background: var(--route); color:#fff; box-shadow: 0 4px 14px rgba(47,122,118,0.3); }
+  .btn-primary:hover{ background: var(--route-dark); transform: translateY(-1px); }
+  .btn-ghost{ background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+  .btn-ghost:hover{ border-color: var(--route); color: var(--route-dark); }
+  .btn-alert{ background: var(--alert); color:#fff; }
+  .btn-alert:hover{ background:#8f2e28; }
+
+  /* ---------- Hero ---------- */
+  .hero{ padding: clamp(40px,7vw,90px) clamp(20px,5vw,56px) 20px; max-width: 1180px; margin: 0 auto; }
+  .hero-grid{ display:grid; grid-template-columns: 1.05fr 0.95fr; gap: 48px; align-items:center; }
+  @media (max-width: 880px){ .hero-grid{ grid-template-columns: 1fr; } }
+  .hero h1{ font-size: clamp(34px, 4.6vw, 54px); line-height: 1.08; max-width: 12ch; }
+  .hero .sub{ font-size: 18px; max-width: 46ch; color: var(--ink-soft); }
+  .hero-actions{ display:flex; gap:14px; align-items:center; margin-top: 22px; flex-wrap:wrap; }
+  .hero-note{ font-size: 13px; color: var(--muted); margin-top: 18px; max-width: 44ch; }
+  .hero-note a{ color: var(--route-dark); }
+
+  /* ---------- Map path (signature element) ---------- */
+  .path-card{ background: var(--paper-raised); border-radius: var(--radius); box-shadow: var(--shadow); padding: 26px 22px; }
+  .path-card .eyebrow{ margin-bottom: 14px; display:block; }
+  .path-svg{ width:100%; height:auto; display:block; }
+  .station-label{ font-family: var(--mono); font-size: 10.5px; fill: var(--muted); }
+  .station-label.active{ fill: var(--ink); font-weight:600; }
+
+  /* progress rail used on question screens */
+  .rail-wrap{ padding: 16px clamp(20px,5vw,56px) 4px; max-width: 900px; margin: 0 auto; }
+  .rail{ display:flex; align-items:center; gap:6px; }
+  .rail-seg{ flex:1; height:6px; border-radius: 4px; background: var(--line); overflow:hidden; }
+  .rail-seg > span{ display:block; height:100%; width:0%; background: var(--route); transition: width .35s ease; }
+  .rail-caption{ display:flex; justify-content:space-between; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 8px; }
+
+  /* ---------- Sections on home ---------- */
+  .section{ max-width: 1000px; margin: 0 auto; padding: 54px clamp(20px,5vw,56px); }
+  .section h2{ font-size: clamp(24px,3vw,32px); }
+  .grid-3{ display:grid; grid-template-columns: repeat(3,1fr); gap:18px; margin-top: 22px; }
+  @media (max-width:760px){ .grid-3{ grid-template-columns: 1fr; } }
+  .info-card{ background: var(--paper-raised); border:1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .info-card h3{ font-size: 17px; margin-bottom: 8px; }
+  .info-card p{ font-size: 14px; margin-bottom: 0; }
+  .divider{ height:1px; background: var(--line); margin: 10px 0 30px; }
+
+  .disclaimer-box{
+    border: 1.5px solid var(--alert-border); background: var(--alert-bg); border-radius: var(--radius);
+    padding: 18px 20px; display:flex; gap:14px; align-items:flex-start; margin-top: 26px;
+  }
+  .disclaimer-box svg{ flex-shrink:0; margin-top:2px; }
+  .disclaimer-box p{ font-size: 14px; margin: 0; color: var(--ink-soft); }
+  .disclaimer-box strong{ color: var(--alert); }
+
+  /* ---------- Question screen ---------- */
+  .q-wrap{ max-width: 720px; margin: 0 auto; padding: 30px clamp(20px,5vw,56px) 80px; }
+  .q-layer-tag{ font-family: var(--mono); font-size: 11.5px; color: var(--route-dark); background: var(--route-light); display:inline-block; padding: 4px 10px; border-radius: 6px; margin-bottom: 16px; }
+  .q-text{ font-family: var(--display); font-size: clamp(22px,3vw,28px); font-weight:600; margin-bottom: 8px; line-height:1.25; }
+  .q-help{ font-size: 14px; color: var(--muted); margin-bottom: 22px; }
+  .q-source{ font-family: var(--mono); font-size: 11.5px; color: var(--muted); margin-bottom: 26px; display:flex; gap:6px; align-items:center; }
+  .options{ display:flex; flex-direction:column; gap: 10px; }
+  .opt-btn{
+    text-align:left; width:100%; padding: 16px 18px; border-radius: 12px; border: 1.5px solid var(--line);
+    background: var(--paper-raised); font-size: 15.5px; font-weight:500; color: var(--ink); cursor:pointer;
+    transition: border-color .12s ease, background .12s ease, transform .08s ease;
+  }
+  .opt-btn:hover{ border-color: var(--route); background: var(--route-light); transform: translateX(2px); }
+  .opt-btn.selected{ border-color: var(--route); background: var(--route-light); box-shadow: inset 0 0 0 1.5px var(--route); }
+  .opt-desc{ display:block; font-size: 12.5px; color: var(--muted); font-weight:400; margin-top:3px; }
+  .multi-actions{ margin-top: 18px; display:flex; justify-content:flex-end; }
+  .q-nav{ display:flex; justify-content:space-between; margin-top: 30px; }
+
+  .emergency-exit{
+    position:fixed; right: clamp(14px,3vw,30px); bottom: clamp(14px,3vw,30px); z-index: 30;
+    background: var(--alert); color:#fff; border:none; border-radius: 999px; padding: 12px 18px;
+    font-weight:700; font-size: 13.5px; box-shadow: 0 6px 20px rgba(178,58,50,0.4); cursor:pointer;
+    display:flex; align-items:center; gap:8px;
+  }
+  .emergency-exit:hover{ background:#8f2e28; }
+
+  /* ---------- Emergency screen ---------- */
+  .emergency-wrap{ max-width: 640px; margin: 40px auto 80px; padding: 0 20px; text-align:center; }
+  .emergency-badge{ width:64px; height:64px; margin: 0 auto 18px; }
+  .emergency-wrap h1{ color: var(--alert); font-size: clamp(28px,4vw,36px); }
+  .emergency-list{ text-align:left; background: var(--paper-raised); border:1.5px solid var(--alert-border); border-radius: var(--radius); padding: 20px 24px; margin: 22px 0; }
+  .emergency-list li{ margin-bottom: 8px; font-size: 14.5px; color: var(--ink-soft); }
+
+  /* ---------- Results ---------- */
+  .results-wrap{ max-width: 820px; margin: 0 auto; padding: 20px clamp(20px,5vw,56px) 90px; }
+  .result-card{ background: var(--paper-raised); border: 1.5px solid var(--line); border-radius: var(--radius); padding: 24px 24px; margin-bottom: 16px; position:relative; }
+  .result-rank{ font-family: var(--mono); font-size: 11px; color: var(--route-dark); text-transform:uppercase; letter-spacing:.06em; }
+  .result-card h3{ font-size: 20px; margin: 6px 0 8px; }
+  .result-card p{ font-size: 14.5px; }
+  .match-bar{ height: 6px; border-radius: 4px; background: var(--line); overflow:hidden; margin-top: 12px; }
+  .match-bar > span{ display:block; height:100%; background: var(--waypoint); }
+  .summary-card{ background: var(--ink); color:#F3F5F5; border-radius: var(--radius); padding: 26px; margin-top: 30px; }
+  .summary-card h3{ color:#fff; font-size:19px; }
+  .summary-card .eyebrow{ color: var(--waypoint-light); }
+  .summary-list{ list-style:none; padding:0; margin: 14px 0 0; display:grid; gap:10px; }
+  .summary-list li{ font-size: 14px; border-bottom: 1px solid rgba(255,255,255,0.12); padding-bottom: 10px; }
+  .summary-list b{ display:block; font-family: var(--mono); font-size: 11px; text-transform:uppercase; letter-spacing:.05em; color: var(--route-light); margin-bottom: 3px; }
+  .print-actions{ display:flex; gap:12px; margin-top: 18px; flex-wrap:wrap; }
+  .urgent-banner{ background: var(--waypoint-light); border:1.5px solid var(--waypoint); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 22px; font-size: 14.5px; color:#5c3f14; }
+
+  @media print{
+    .site-header, .site-footer, .btn, .emergency-exit, .rail-wrap, .print-actions, #resultsIntro, .urgent-banner{ display:none !important; }
+    body{ background:#fff; }
+    .summary-card{ background:#fff; color:#000; border:1.5px solid #000; }
+    .summary-card .eyebrow, .summary-list b{ color:#000; }
+    .result-card{ break-inside: avoid; }
+  }
+
+  /* ---------- Static pages ---------- */
+  .page{ max-width: 760px; margin: 0 auto; padding: 40px clamp(20px,5vw,56px) 90px; }
+  .page h1{ font-size: clamp(28px,4vw,38px); }
+  .page h2{ font-size: 20px; margin-top: 32px; }
+  .page ul{ padding-left: 20px; }
+  .page li{ margin-bottom: 8px; color: var(--ink-soft); }
+  .resource-list{ list-style:none; padding:0; display:grid; gap: 12px; margin-top: 12px; }
+  .resource-list li{ background: var(--paper-raised); border:1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .resource-list a{ font-weight:600; text-decoration:none; }
+  .resource-list span{ display:block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* =========================================================
+   MigraMap — static question-tree prototype
+   Frontend: vanilla HTML/CSS/JS, hash-routed single page app
+   Runs entirely client-side. No data is transmitted or stored.
+   ========================================================= */
+
+/* ---------------- Data: sources shown inline on questions ---------------- */
+const SOURCES = {
+  ichd3: "ICHD-3 diagnostic criteria",
+  nhf: "National Headache Foundation",
+  amf: "American Migraine Foundation"
+};
+
+/* ---------------- Layers (used for the map path + progress rail) --------- */
+const LAYERS = [
+  { key: "screen",  label: "Screening" },
+  { key: "primary",  label: "Primary vs. Secondary" },
+  { key: "pain",     label: "Pain" },
+  { key: "symptoms", label: "Symptoms" },
+  { key: "pattern",  label: "Pattern" },
+  { key: "triggers", label: "Triggers" }
+];
+
+/* ---------------- Question tree ------------------------------------------
+   Each question can set flags (emergency / urgent) and/or add weighted
+   points toward candidate headache types. This mirrors, in simplified
+   form, the differentiating features described in ICHD-3 and standard
+   headache-history taking — it is an educational heuristic, not a
+   diagnostic algorithm. ---------------------------------------------------*/
+function buildQuestions(age){
+  const q = [];
+
+  // LAYER 1 — Screening
+  q.push({
+    id:"thunderclap", layer:"screen",
+    text:"Did this headache come on suddenly and reach its worst pain within seconds to minutes — a “thunderclap” headache?",
+    help:"This includes pain that felt like the worst headache of your life, arriving almost instantly.",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"Yes", value:"yes", emergency:"Sudden ‘thunderclap’ onset can signal a medical emergency (such as bleeding around the brain)." },
+      { label:"No", value:"no" }
+    ]
+  });
+
+  // LAYER 2 — Primary vs secondary
+  q.push({
+    id:"feverStiffNeck", layer:"primary",
+    text:"Do you currently have a fever along with a stiff neck?",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"Yes", value:"yes", emergency:"Fever with neck stiffness can indicate a serious infection (such as meningitis)." },
+      { label:"No", value:"no" }
+    ]
+  });
+  q.push({
+    id:"headTrauma", layer:"primary",
+    text:"Did this headache start after a blow to the head or another head injury?",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"Yes, within the last few days", value:"yes", emergency:"Headache after a head injury needs prompt medical evaluation." },
+      { label:"No", value:"no" }
+    ]
+  });
+  q.push({
+    id:"focalNeuro", layer:"primary",
+    text:"Are you having new weakness, numbness, confusion, trouble speaking, or vision loss — especially on one side of the body?",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"Yes", value:"yes", emergency:"New focal neurological symptoms with a headache need immediate evaluation." },
+      { label:"No", value:"no" }
+    ]
+  });
+  q.push({
+    id:"newOnsetOlder", layer:"primary",
+    text:"Is this a new type of headache that started after age 50?",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"Yes", value:"yes", urgent:true, score:{ secondary:2 } },
+      { label:"No", value:"no" }
+    ]
+  });
+  q.push({
+    id:"worsening", layer:"primary",
+    text:"Has this headache been steadily getting worse over days to weeks, without letting up?",
+    options:[
+      { label:"Yes, it keeps getting worse", value:"yes", urgent:true, score:{ secondary:2 } },
+      { label:"No, it comes and goes or has stayed about the same", value:"no" }
+    ]
+  });
+  q.push({
+    id:"positional", layer:"primary",
+    text:"Is the pain clearly worse when lying down or standing up quickly, or when coughing, straining, or bearing down?",
+    options:[
+      { label:"Yes", value:"yes", urgent:true, score:{ secondary:2 } },
+      { label:"No", value:"no" }
+    ]
+  });
+  q.push({
+    id:"illness", layer:"primary",
+    text:"Do you have signs of an infection or illness (like a fever) along with this headache, without a stiff neck?",
+    options:[
+      { label:"Yes", value:"yes", score:{ secondary:1 } },
+      { label:"No", value:"no" }
+    ]
+  });
+
+  // LAYER 3 — Pain
+  q.push({
+    id:"location", layer:"pain",
+    text:"Where do you feel the pain?",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"One side only", value:"unilateral", score:{ migraine:2, cluster:2 } },
+      { label:"Both sides / all over", value:"bilateral", score:{ tension:2 } },
+      { label:"It varies by episode", value:"varies", score:{ migraine:1 } }
+    ]
+  });
+  q.push({
+    id:"quality", layer:"pain",
+    text:"What does the pain feel like?",
+    options:[
+      { label:"Throbbing or pulsating", value:"throbbing", score:{ migraine:2 } },
+      { label:"Pressing or tightening, like a band", value:"pressing", score:{ tension:2 } },
+      { label:"Sharp, stabbing, or piercing", value:"stabbing", score:{ cluster:2 } },
+      { label:"Burning", value:"burning", score:{ cluster:1, secondary:1 } }
+    ]
+  });
+  q.push({
+    id:"intensity", layer:"pain",
+    text:"How intense is the pain, most of the time?",
+    options:[
+      { label:"Mild — noticeable but doesn't stop your day", value:"mild", score:{ tension:2 } },
+      { label:"Moderate — hard to ignore", value:"moderate", score:{ migraine:1, tension:1 } },
+      { label:"Severe — very hard to function", value:"severe", score:{ migraine:2, cluster:3 } }
+    ]
+  });
+  q.push({
+    id:"duration", layer:"pain",
+    text:"When an episode isn't treated, how long does it usually last?",
+    help: age==="teen" ? "For ages 12–17, ICHD-3 uses a shorter typical migraine window (about 2–72 hours) than for adults." : undefined,
+    source: SOURCES.ichd3,
+    options:[
+      { label:"15 minutes to 3 hours, often repeating", value:"short", score:{ cluster:3 } },
+      { label:(age==="teen"?"2 to 72 hours":"4 to 72 hours"), value:"mid", score:{ migraine:2 } },
+      { label:"Days at a time, fairly constant", value:"long", score:{ tension:1, secondary:1 } },
+      { label:"Comes and goes all day, most days", value:"chronic", score:{ tension:1, moh:1 } }
+    ]
+  });
+
+  // LAYER 4 — Symptoms
+  q.push({
+    id:"nausea", layer:"symptoms",
+    text:"Do you get nausea or vomiting with the headache?",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"Yes", value:"yes", score:{ migraine:2 } },
+      { label:"No", value:"no" }
+    ]
+  });
+  q.push({
+    id:"sensitivity", layer:"symptoms",
+    text:"Are you sensitive to light and/or sound during the headache?",
+    options:[
+      { label:"Both light and sound bother me", value:"both", score:{ migraine:2 } },
+      { label:"Just one of them", value:"one", score:{ migraine:1, tension:1 } },
+      { label:"Neither", value:"neither", score:{ tension:1 } }
+    ]
+  });
+  q.push({
+    id:"autonomic", layer:"symptoms",
+    text:"On the same side as the pain, do you notice eye watering or redness, nasal congestion or runny nose, or a drooping/swollen eyelid?",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"Yes", value:"yes", score:{ cluster:3 } },
+      { label:"No", value:"no" }
+    ]
+  });
+  q.push({
+    id:"aura", layer:"symptoms",
+    text:"Before or during the headache, do you notice visual disturbances (flashing lights, zigzag lines, blind spots), tingling/numbness, or trouble speaking that builds gradually and then resolves?",
+    source: SOURCES.ichd3,
+    options:[
+      { label:"Yes", value:"yes", score:{ migraineAura:3 } },
+      { label:"No", value:"no" }
+    ]
+  });
+
+  // LAYER 5 — Pattern
+  q.push({
+    id:"frequency", layer:"pattern",
+    text:"Over the last month, about how many days did you have a headache?",
+    options:[
+      { label:"Fewer than 1 day a month", value:"rare" },
+      { label:"1–4 days", value:"low" },
+      { label:"5–14 days", value:"mid", score:{ tension:1 } },
+      { label:"15 or more days", value:"high", score:{ moh:2, tension:1 } }
+    ]
+  });
+  q.push({
+    id:"clusterPattern", layer:"pattern",
+    text:"Do your headaches come in bouts over several weeks, with long headache-free periods in between?",
+    options:[
+      { label:"Yes", value:"yes", score:{ cluster:2 } },
+      { label:"No / not sure", value:"no" }
+    ]
+  });
+  q.push({
+    id:"nocturnal", layer:"pattern",
+    text:"Does it ever wake you from sleep, often around the same time each night?",
+    options:[
+      { label:"Yes", value:"yes", score:{ cluster:2 } },
+      { label:"No", value:"no" }
+    ]
+  });
+  q.push({
+    id:"activity", layer:"pattern",
+    text:"What happens when you try to keep moving during a headache?",
+    options:[
+      { label:"Routine activity makes it worse, so I want to lie still", value:"worse", score:{ migraine:2 } },
+      { label:"It doesn't change much either way", value:"same", score:{ tension:1 } },
+      { label:"I feel restless and want to move or pace", value:"restless", score:{ cluster:2 } }
+    ]
+  });
+
+  // LAYER 6 — Triggers
+  q.push({
+    id:"triggers", layer:"triggers", type:"multi",
+    text:"Which of these seem to bring on or worsen your headaches? Select all that apply.",
+    options:[
+      { label:"Stress", value:"stress" },
+      { label:"Dehydration", value:"dehydration" },
+      { label:"Certain foods or alcohol", value:"food" },
+      { label:"Weather changes", value:"weather" },
+      { label:"Poor or irregular sleep", value:"sleep" },
+      { label:"Skipped meals", value:"meals" },
+      { label:"Bright lights, strong smells, or loud sound", value:"sensory", score:{ migraine:1 } },
+      { label:"Nothing I've noticed", value:"none" }
+    ]
+  });
+  q.push({
+    id:"medUse", layer:"triggers",
+    text:"In the last month, on about how many days did you take pain medication (over-the-counter or prescription) for headache?",
+    help:"Frequent use of acute pain medication can itself lead to more headaches — this is worth mentioning to your doctor either way.",
+    options:[
+      { label:"0–9 days", value:"low" },
+      { label:"10–14 days", value:"mid", score:{ moh:1 } },
+      { label:"15 or more days", value:"high", score:{ moh:3 } }
+    ]
+  });
+
+  return q;
+}
+
+/* ---------------- Headache type descriptions ------------------------------ */
+const TYPES = {
+  migraine: {
+    name:"Migraine (without aura)",
+    desc:"Often one-sided, throbbing pain that worsens with routine activity, commonly with nausea and sensitivity to light or sound, typically lasting hours."
+  },
+  migraineAura: {
+    name:"Migraine with aura",
+    desc:"Migraine features plus a temporary aura beforehand — visual changes, tingling, or speech difficulty that builds gradually and resolves before or during the headache."
+  },
+  tension: {
+    name:"Tension-type headache",
+    desc:"Usually mild-to-moderate, pressing or band-like pain on both sides, not typically worsened by routine activity, without prominent nausea."
+  },
+  cluster: {
+    name:"Cluster headache",
+    desc:"Severe, one-sided pain around the eye or temple in short, repeated attacks, often with eye watering, nasal congestion, or eyelid drooping on the same side."
+  },
+  moh: {
+    name:"Medication-overuse headache",
+    desc:"Headache that becomes more frequent with regular use of acute pain medication — worth flagging to your doctor even if another type is also present."
+  },
+  secondary: {
+    name:"Possible secondary headache",
+    desc:"Features here (new onset after 50, steady worsening, positional pain, or illness) suggest the headache could be a symptom of something else. This calls for a prompt in-person evaluation, not just this tool."
+  }
+};
+
+/* ============================= App state ================================ */
+const state = {
+  age: null,          // "teen" | "adult"
+  answers: {},         // id -> value or array
+  qIndex: 0,
+  questions: [],
+  scores: { migraine:0, migraineAura:0, tension:0, cluster:0, moh:0, secondary:0 },
+  emergencyReason: null,
+  urgentFlags: []
+};
+
+function resetState(){
+  state.age = null;
+  state.answers = {};
+  state.qIndex = 0;
+  state.questions = [];
+  state.scores = { migraine:0, migraineAura:0, tension:0, cluster:0, moh:0, secondary:0 };
+  state.emergencyReason = null;
+  state.urgentFlags = [];
+}
+
+/* ============================= Routing =================================== */
+function go(route){ window.location.hash = route; }
+window.addEventListener("hashchange", render);
+window.addEventListener("DOMContentLoaded", render);
+
+function render(){
+  const hash = window.location.hash || "#/";
+  const app = document.getElementById("app");
+  app.innerHTML = "";
+  app.appendChild(header());
+
+  const main = document.createElement("main");
+  if (hash === "#/" ) main.appendChild(HomeScreen());
+  else if (hash === "#/age") main.appendChild(AgeScreen());
+  else if (hash === "#/question") main.appendChild(QuestionScreen());
+  else if (hash === "#/emergency") main.appendChild(EmergencyScreen());
+  else if (hash === "#/results") main.appendChild(ResultsScreen());
+  else if (hash === "#/disclaimer") main.appendChild(DisclaimerPage());
+  else if (hash === "#/resources") main.appendChild(ResourcesPage());
+  else main.appendChild(HomeScreen());
+  app.appendChild(main);
+  app.appendChild(footer());
+  window.scrollTo(0,0);
+}
+
+/* ============================= Shell chrome =============================== */
+function header(){
+  const h = document.createElement("header");
+  h.className = "site-header";
+  h.innerHTML = `
+    <a class="brand" href="#/">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="#2F7A76" stroke-width="2"/><path d="M12 6v6l4 2" stroke="#C98A3E" stroke-width="2" stroke-linecap="round"/></svg>
+      MigraMap
+    </a>
+    <nav class="site-nav">
+      <a href="#/">Home</a>
+      <a href="#/disclaimer">Disclaimer</a>
+      <a href="#/resources">Resources</a>
+    </nav>`;
+  return h;
+}
+function footer(){
+  const f = document.createElement("footer");
+  f.className = "site-footer";
+  f.innerHTML = `<span>MigraMap is a free student-built tool. Not a substitute for medical advice.</span>
+    <span>Runs entirely in your browser — nothing you enter is collected or stored.</span>`;
+  return f;
+}
+
+/* ============================= Map path SVG ================================ */
+function mapPathSVG(activeLayerKey){
+  const n = LAYERS.length;
+  const w = 560, h = 170, padX = 40;
+  const stepX = (w - padX*2) / (n-1);
+  const y = 70;
+  let stations = "";
+  let line = `M ${padX} ${y}`;
+  LAYERS.forEach((l,i)=>{
+    const x = padX + stepX*i;
+    if(i>0) line += ` L ${x} ${y}`;
+  });
+  const activeIndex = LAYERS.findIndex(l=>l.key===activeLayerKey);
+  LAYERS.forEach((l,i)=>{
+    const x = padX + stepX*i;
+    const done = activeIndex >= 0 && i < activeIndex;
+    const isActive = i === activeIndex;
+    const fill = done ? "var(--route)" : isActive ? "var(--waypoint)" : "#fff";
+    const stroke = done || isActive ? "none" : "var(--muted)";
+    stations += `
+      <circle cx="${x}" cy="${y}" r="${isActive?9:7}" fill="${fill}" stroke="${stroke}" stroke-width="1.5"/>
+      <text x="${x}" y="${y+26}" text-anchor="middle" class="station-label ${isActive?'active':''}">${l.label}</text>`;
+  });
+  const resultX = padX + stepX*(n-1) + stepX*0.55;
+  return `
+  <svg class="path-svg" viewBox="0 0 ${w+70} ${h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Map of the six question layers">
+    <path d="${line}" fill="none" stroke="var(--line)" stroke-width="3" stroke-dasharray="1 8" stroke-linecap="round"/>
+    <path d="${line}" fill="none" stroke="var(--route-light)" stroke-width="3" stroke-linecap="round" opacity="${activeIndex>0?1:0}" stroke-dasharray="${stepX*Math.max(activeIndex,0)} 999"/>
+    ${stations}
+    <g transform="translate(${resultX},${y})">
+      <path d="M0,-14 C8,-14 14,-8 14,0 C14,10 0,20 0,20 C0,20 -14,10 -14,0 C-14,-8 -8,-14 0,-14 Z" fill="${activeIndex===n-1?'var(--waypoint)':'#fff'}" stroke="var(--muted)" stroke-width="1.5"/>
+      <circle cx="0" cy="0" r="3.5" fill="${activeIndex===n-1?'#fff':'var(--muted)'}"/>
+      <text x="0" y="34" text-anchor="middle" class="station-label">Your Map</text>
+    </g>
+  </svg>`;
+}
+
+/* ============================= Home screen ================================ */
+function HomeScreen(){
+  const wrap = document.createElement("div");
+  wrap.innerHTML = `
+  <section class="hero">
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow">Free &middot; No sign-up &middot; Nothing stored</span>
+        <h1>What's causing your headache? Let's figure it out.</h1>
+        <p class="sub">Answer a few questions about your symptoms. Get a short list of likely headache types, in plain language, plus a summary card you can bring to your doctor.</p>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="startBtn">Start the question tree →</button>
+          <a class="btn btn-ghost" href="#/disclaimer">Read the disclaimer first</a>
+        </div>
+        <p class="hero-note">Questions are based on established clinical criteria (<a href="#/resources">see sources</a>). This tool does not diagnose you — a licensed physician should always confirm any headache diagnosis.</p>
+      </div>
+      <div class="path-card">
+        <span class="eyebrow">The Map</span>
+        ${mapPathSVG(null)}
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <h2>How it works</h2>
+    <div class="divider"></div>
+    <div class="grid-3">
+      <div class="info-card"><h3>1. Answer honestly</h3><p>Six short layers of questions — screening, pain, symptoms, pattern, and triggers — about two minutes total.</p></div>
+      <div class="info-card"><h3>2. We map the pattern</h3><p>Your answers are compared against the features that distinguish common headache types, right in your browser.</p></div>
+      <div class="info-card"><h3>3. Get a doctor-ready summary</h3><p>A short, printable card you can bring to your appointment — not a diagnosis, but a clearer starting point.</p></div>
+    </div>
+  </section>
+
+  <section class="section" style="padding-top:0;">
+    <div class="disclaimer-box">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><path d="M12 3 L22 20 H2 Z" stroke="#B23A32" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#B23A32" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="17" r="0.9" fill="#B23A32"/></svg>
+      <p><strong>MigraMap is not a diagnosis.</strong> If you're having a sudden, severe headache unlike any before, a headache with fever and a stiff neck, one that started after a head injury, or new weakness, numbness, confusion, or vision loss — stop and seek emergency care now.</p>
+    </div>
+  </section>`;
+  wrap.querySelector("#startBtn").addEventListener("click", ()=>{ resetState(); go("#/age"); });
+  return wrap;
+}
+
+/* ============================= Age gate ==================================== */
+function AgeScreen(){
+  const wrap = document.createElement("div");
+  wrap.className = "q-wrap";
+  wrap.innerHTML = `
+    <span class="q-layer-tag">Before we start</span>
+    <div class="q-text">How old are you?</div>
+    <p class="q-help">Migraine diagnostic criteria differ slightly for ages 12–17, so we'll adjust a couple of questions.</p>
+    <div class="options" id="ageOptions">
+      <button class="opt-btn" data-v="under12">Under 12<span class="opt-desc">MigraMap is designed for ages 12 and up.</span></button>
+      <button class="opt-btn" data-v="teen">12–17</button>
+      <button class="opt-btn" data-v="adult">18 or older</button>
+    </div>
+    <div id="under12Note"></div>
+  `;
+  wrap.querySelectorAll("#ageOptions .opt-btn").forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const v = btn.dataset.v;
+      if(v === "under12"){
+        wrap.querySelector("#under12Note").innerHTML = `
+          <div class="disclaimer-box" style="margin-top:22px;">
+            <p>MigraMap's questions are calibrated for ages 12 and up. For a child under 12, it's best to describe symptoms directly to a pediatrician, who can ask age-appropriate follow-up questions.</p>
+          </div>`;
+        return;
+      }
+      state.age = v;
+      state.questions = buildQuestions(v);
+      state.qIndex = 0;
+      go("#/question");
+    });
+  });
+  return wrap;
+}
+
+/* ============================= Question screen ============================= */
+function currentLayerProgressIndex(layerKey){
+  return LAYERS.findIndex(l=>l.key===layerKey);
+}
+
+function QuestionScreen(){
+  if(!state.questions.length){ go("#/age"); return document.createElement("div"); }
+  const qi = state.qIndex;
+  const question = state.questions[qi];
+  const wrap = document.createElement("div");
+
+  const layerLabel = LAYERS.find(l=>l.key===question.layer)?.label || "";
+  const rail = document.createElement("div");
+  rail.className = "rail-wrap";
+  const segCount = LAYERS.length;
+  const activeIdx = currentLayerProgressIndex(question.layer);
+  let segs = "";
+  for(let i=0;i<segCount;i++){
+    const fillPct = i < activeIdx ? 100 : (i===activeIdx ? layerFillPercent(question) : 0);
+    segs += `<div class="rail-seg"><span style="width:${fillPct}%"></span></div>`;
+  }
+  rail.innerHTML = `<div class="rail">${segs}</div>
+    <div class="rail-caption"><span>Question ${qi+1} of ${state.questions.length}</span><span>${layerLabel}</span></div>`;
+  wrap.appendChild(rail);
+
+  const q = document.createElement("div");
+  q.className = "q-wrap";
+  const isMulti = question.type === "multi";
+  const existing = state.answers[question.id];
+
+  q.innerHTML = `
+    <span class="q-layer-tag">Layer &middot; ${layerLabel}</span>
+    <div class="q-text">${question.text}</div>
+    ${question.help ? `<div class="q-help">${question.help}</div>` : ""}
+    ${question.source ? `<div class="q-source">📎 Based on: ${question.source}</div>` : ""}
+    <div class="options" id="optWrap">
+      ${question.options.map((o,i)=>{
+        const selected = isMulti
+          ? (Array.isArray(existing) && existing.includes(o.value))
+          : (existing === o.value);
+        return `<button class="opt-btn ${selected?'selected':''}" data-i="${i}">${o.label}${o.desc?`<span class="opt-desc">${o.desc}</span>`:""}</button>`;
+      }).join("")}
+    </div>
+    ${isMulti ? `<div class="multi-actions"><button class="btn btn-primary" id="multiNext">Continue →</button></div>` : ""}
+    <div class="q-nav">
+      <button class="btn btn-ghost" id="backBtn" ${qi===0 ? "disabled style='opacity:.4;cursor:not-allowed;'" : ""}>← Back</button>
+    </div>
+  `;
+  wrap.appendChild(q);
+
+  // emergency exit button available throughout the flow
+  const exitBtn = document.createElement("button");
+  exitBtn.className = "emergency-exit";
+  exitBtn.innerHTML = `⚠ Having red-flag symptoms now?`;
+  exitBtn.addEventListener("click", ()=>{
+    state.emergencyReason = "You selected the emergency exit because you're experiencing concerning symptoms right now.";
+    go("#/emergency");
+  });
+  wrap.appendChild(exitBtn);
+
+  const optButtons = q.querySelectorAll("#optWrap .opt-btn");
+  optButtons.forEach(btn=>{
+    btn.addEventListener("click", ()=>{
+      const opt = question.options[Number(btn.dataset.i)];
+      if(isMulti){
+        const arr = Array.isArray(state.answers[question.id]) ? [...state.answers[question.id]] : [];
+        const idx = arr.indexOf(opt.value);
+        if(idx>-1) arr.splice(idx,1); else arr.push(opt.value);
+        state.answers[question.id] = arr;
+        render();
+      } else {
+        applyAnswer(question, opt);
+        if(opt.emergency){
+          state.emergencyReason = opt.emergency;
+          go("#/emergency");
+          return;
+        }
+        advance();
+      }
+    });
+  });
+
+  const multiNext = q.querySelector("#multiNext");
+  if(multiNext){
+    multiNext.addEventListener("click", ()=>{
+      const arr = state.answers[question.id] || [];
+      arr.forEach(v=>{
+        const opt = question.options.find(o=>o.value===v);
+        if(opt && opt.score) addScore(opt.score);
+      });
+      advance();
+    });
+  }
+
+  const backBtn = q.querySelector("#backBtn");
+  backBtn.addEventListener("click", ()=>{
+    if(qi>0){ state.qIndex -= 1; render(); }
+  });
+
+  return wrap;
+}
+
+function layerFillPercent(question){
+  const layerQs = state.questions.filter(x=>x.layer===question.layer);
+  const idxInLayer = layerQs.findIndex(x=>x.id===question.id);
+  return Math.round(((idxInLayer)/layerQs.length)*100) || 8;
+}
+
+function applyAnswer(question, opt){
+  state.answers[question.id] = opt.value;
+  if(opt.score) addScore(opt.score);
+  if(opt.urgent) state.urgentFlags.push(question.id);
+}
+function addScore(scoreObj){
+  Object.keys(scoreObj).forEach(k=>{ state.scores[k] = (state.scores[k]||0) + scoreObj[k]; });
+}
+function advance(){
+  if(state.qIndex < state.questions.length - 1){
+    state.qIndex += 1;
+    render();
+  } else {
+    go("#/results");
+  }
+}
+
+/* ============================= Emergency screen ============================= */
+function EmergencyScreen(){
+  const wrap = document.createElement("div");
+  wrap.className = "emergency-wrap";
+  wrap.innerHTML = `
+    <svg class="emergency-badge" viewBox="0 0 24 24" fill="none"><path d="M12 2 L23 21 H1 Z" stroke="#B23A32" stroke-width="1.6" stroke-linejoin="round"/><path d="M12 9v6" stroke="#B23A32" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="18" r="1" fill="#B23A32"/></svg>
+    <h1>Please seek emergency care now</h1>
+    <p>${state.emergencyReason || "One of your answers matches a red-flag symptom pattern that needs urgent, in-person evaluation."}</p>
+    <div class="emergency-list">
+      <p style="margin-bottom:10px; font-weight:600; color:var(--ink);">What to do right now:</p>
+      <ul>
+        <li>In the US, call <strong>911</strong> or go to your nearest emergency department.</li>
+        <li>If someone is with you, tell them what you're experiencing.</li>
+        <li>Don't drive yourself if you feel confused, weak, or unwell.</li>
+        <li>This tool is not a substitute for emergency medical evaluation.</li>
+      </ul>
+    </div>
+    <p style="font-size:13px; color:var(--muted);">MigraMap stopped the question tree here because your safety comes first. You're welcome to return and use it another time for a non-urgent headache.</p>
+    <a class="btn btn-ghost" href="#/" style="margin-top:10px;">Return to home</a>
+  `;
+  return wrap;
+}
+
+/* ============================= Results screen ================================ */
+function computeResults(){
+  const scores = state.scores;
+  const entries = Object.keys(scores).map(k=>({ key:k, score:scores[k] }));
+  entries.sort((a,b)=>b.score - a.score);
+  const maxScore = entries[0]?.score || 1;
+  const top = entries.filter(e=>e.score > 0).slice(0,3);
+  return { top, maxScore };
+}
+
+function ResultsScreen(){
+  if(!Object.keys(state.answers).length){ go("#/"); return document.createElement("div"); }
+  const { top, maxScore } = computeResults();
+  const wrap = document.createElement("div");
+  wrap.className = "results-wrap";
+
+  const hasUrgent = state.urgentFlags.length > 0;
+
+  const resultCards = (top.length ? top : [{key:"tension", score:0}]).map((t,i)=>{
+    const type = TYPES[t.key];
+    const pct = Math.max(20, Math.round((t.score / maxScore) * 100));
+    return `
+      <div class="result-card">
+        <span class="result-rank">Possibility ${i+1}</span>
+        <h3>${type.name}</h3>
+        <p>${type.desc}</p>
+        <div class="match-bar"><span style="width:${pct}%"></span></div>
+      </div>`;
+  }).join("");
+
+  const summaryItems = summaryLines();
+
+  wrap.innerHTML = `
+    <div id="resultsIntro">
+      <span class="eyebrow">Your map, so far</span>
+      <h1 style="font-size:clamp(26px,3.4vw,34px); margin-top:6px;">Here's what your answers suggest</h1>
+      <p style="max-width:60ch;">This is not a diagnosis — it's a starting point for a conversation with a physician. The possibilities below are ranked by how closely your answers matched each pattern.</p>
+    </div>
+    ${hasUrgent ? `<div class="urgent-banner"><strong>One or more of your answers suggests this headache could have an underlying cause.</strong> Please schedule a prompt evaluation with a physician, even though none of your answers indicated a same-day emergency.</div>` : ""}
+    ${resultCards}
+
+    <div class="summary-card" id="summaryCard">
+      <span class="eyebrow">Printable summary</span>
+      <h3>What to tell your doctor</h3>
+      <p style="color:#CBD8D7; font-size:13.5px;">This card reflects your own answers and is for communication only — it is not a diagnosis.</p>
+      <ul class="summary-list">${summaryItems}</ul>
+    </div>
+    <div class="print-actions">
+      <button class="btn btn-primary" id="printBtn">🖨️ Print / save this summary</button>
+      <button class="btn btn-ghost" id="restartBtn">Start over</button>
+      <a class="btn btn-ghost" href="#/resources">See the sources behind these questions</a>
+    </div>
+  `;
+
+  wrap.querySelector("#printBtn").addEventListener("click", ()=>window.print());
+  wrap.querySelector("#restartBtn").addEventListener("click", ()=>{ resetState(); go("#/"); });
+  return wrap;
+}
+
+function summaryLines(){
+  const a = state.answers;
+  const rows = [];
+  rows.push(["Age group", state.age === "teen" ? "12–17" : "18 or older"]);
+  if(a.location) rows.push(["Pain location", labelFor("location", a.location)]);
+  if(a.quality) rows.push(["Pain quality", labelFor("quality", a.quality)]);
+  if(a.intensity) rows.push(["Intensity", labelFor("intensity", a.intensity)]);
+  if(a.duration) rows.push(["Typical duration", labelFor("duration", a.duration)]);
+  if(a.frequency) rows.push(["Frequency (last month)", labelFor("frequency", a.frequency)]);
+  if(a.nausea) rows.push(["Nausea / vomiting", labelFor("nausea", a.nausea)]);
+  if(a.sensitivity) rows.push(["Light / sound sensitivity", labelFor("sensitivity", a.sensitivity)]);
+  if(a.aura) rows.push(["Aura symptoms", labelFor("aura", a.aura)]);
+  if(a.autonomic) rows.push(["Eye/nose symptoms on pain side", labelFor("autonomic", a.autonomic)]);
+  if(Array.isArray(a.triggers) && a.triggers.length) rows.push(["Possible triggers", a.triggers.map(v=>labelFor("triggers", v)).join(", ")]);
+  if(a.medUse) rows.push(["Pain-medication use (last month)", labelFor("medUse", a.medUse)]);
+  if(state.urgentFlags.length) rows.push(["Flags for prompt evaluation", "Yes — see notes above"]);
+  return rows.map(([label,val])=>`<li><b>${label}</b>${val}</li>`).join("");
+}
+function labelFor(qid, value){
+  const question = state.questions.find(q=>q.id===qid) || buildQuestions(state.age).find(q=>q.id===qid);
+  if(!question) return value;
+  const opt = question.options.find(o=>o.value===value);
+  return opt ? opt.label : value;
+}
+
+/* ============================= Static pages =================================== */
+function DisclaimerPage(){
+  const wrap = document.createElement("div");
+  wrap.className = "page";
+  wrap.innerHTML = `
+    <h1>Medical disclaimer</h1>
+    <p>MigraMap is an educational tool built to help you describe your headache symptoms more clearly. It does not provide medical diagnoses, and it is not a substitute for care from a licensed physician.</p>
+    <h2>When to seek emergency care</h2>
+    <ul>
+      <li>A sudden, severe headache that reaches full intensity within seconds to minutes</li>
+      <li>Headache with fever and a stiff neck</li>
+      <li>Headache that started after a head injury</li>
+      <li>New weakness, numbness, confusion, trouble speaking, or vision loss</li>
+    </ul>
+    <p>If any of these apply to you right now, stop using this tool and seek emergency care immediately.</p>
+    <h2>How your information is handled</h2>
+    <p>MigraMap runs entirely in your browser. No personal health information is collected, transmitted, or stored by this tool.</p>
+    <h2>Who this is for</h2>
+    <p>MigraMap is intended for people aged 12 and up. A final diagnosis should always be made by a physician, after an in-person examination and any appropriate testing.</p>
+    <a class="btn btn-primary" href="#/">Back to home</a>
+  `;
+  return wrap;
+}
+
+function ResourcesPage(){
+  const wrap = document.createElement("div");
+  wrap.className = "page";
+  wrap.innerHTML = `
+    <h1>Resources &amp; sources</h1>
+    <p>MigraMap's questions are informed by widely used clinical criteria and patient resources. Please verify these links independently — always check with a current, licensed source before relying on any headache-related guidance.</p>
+    <ul class="resource-list">
+      <li><a href="https://ichd-3.org" target="_blank" rel="noopener">ICHD-3 — International Classification of Headache Disorders</a><span>The clinical criteria used to distinguish major headache types.</span></li>
+      <li><a href="https://headaches.org" target="_blank" rel="noopener">National Headache Foundation</a><span>Patient education and self-screening tools.</span></li>
+      <li><a href="https://americanmigrainefoundation.org" target="_blank" rel="noopener">American Migraine Foundation</a><span>Migraine-specific patient advocacy and resources.</span></li>
+    </ul>
+    <h2>A note on this tool</h2>
+    <p>MigraMap simplifies clinical differentiators into a short questionnaire for education and communication purposes. It is not a peer-reviewed diagnostic instrument, and its logic has not yet been reviewed by a licensed physician. That medical review is planned before public launch.</p>
+    <a class="btn btn-primary" href="#/">Back to home</a>
+  `;
+  return wrap;
+}
+</script>
+</body>
+</html>
